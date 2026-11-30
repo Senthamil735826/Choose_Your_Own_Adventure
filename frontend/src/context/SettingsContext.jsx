@@ -7,6 +7,8 @@ const DEFAULT_SETTINGS = {
   theme: "dark",
   animationsEnabled: true,
   soundEnabled: false,
+  readingMode: "classic_manga",
+  layoutMode: "vertical",
 };
 
 const SettingsContext = createContext({
@@ -28,6 +30,9 @@ function loadStoredSettings() {
           : true,
       soundEnabled:
         typeof parsed.soundEnabled === "boolean" ? parsed.soundEnabled : false,
+      readingMode:
+        parsed.readingMode === "color_manhwa" ? "color_manhwa" : "classic_manga",
+      layoutMode: parsed.layoutMode === "paged" ? "paged" : "vertical",
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -49,6 +54,7 @@ export function SettingsProvider({ children }) {
       "data-animations",
       settings.animationsEnabled ? "on" : "off"
     );
+    document.documentElement.setAttribute("data-reading-mode", settings.readingMode);
   }, [settings]);
 
   const updateSettings = (patch) => {

@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 from typing import Any, Dict, List, Optional, cast
@@ -60,7 +61,6 @@ class StoryGenerator:
         if not text:
             raise StoryGenerationError("AI returned an empty response. Please try again.")
 
-        # Strip optional markdown code fences
         fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, re.IGNORECASE)
         if fence_match:
             text = fence_match.group(1).strip()
@@ -81,6 +81,49 @@ class StoryGenerator:
         if "timeout" in lowered or "timed out" in lowered:
             return "AI request timed out. Please try again."
         return "Story generation failed due to an AI service error. Please try again."
+
+    @staticmethod
+    def _normalize_panels(node_data: StoryNodeLLM) -> List[Dict[str, Any]]:
+        if node_data.panels:
+            normalized = []
+            for idx, panel in enumerate(node_data.panels, start=1):
+                p = panel if isinstance(panel, dict) else panel.model_dump()
+                normalized.append(
+                    {
+                        "panel_number": p.get("panelNumber") or p.get("panel_number") or idx,
+                        "camera_angle": p.get("cameraAngle") or p.get("camera_angle") or "Medium shot",
+                        "visual_description": p.get("visualDescription") or p.get("visual_description") or node_data.content,
+                        "narration": p.get("narration"),
+                        "dialogue_speaker": p.get("dialogueSpeaker") or p.get("dialogue_speaker"),
+                        "dialogue": p.get("dialogue"),
+                        "dialogue_type": p.get("dialogueType") or p.get("dialogue_type") or "speech",
+                        "sfx": p.get("sfx"),
+                        "effect": p.get("effect") or "none",
+                        "image_url": p.get("image_url"),
+                    }
+                )
+            return normalized
+
+        # Fallback: convert plain prose node into structured comic panels
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", node_data.content.strip()) if s.strip()]
+        if not sentences:
+            sentences = [node_data.content]
+        angles = ["Wide establishing shot", "Medium shot", "Dramatic close-up", "Over-the-shoulder shot"]
+        return [
+            {
+                "panel_number": idx + 1,
+                "camera_angle": angles[idx % len(angles)],
+                "visual_description": sentence,
+                "narration": sentence,
+                "dialogue_speaker": None,
+                "dialogue": None,
+                "dialogue_type": "speech",
+                "sfx": None,
+                "effect": "screentone" if idx == 0 else "none",
+                "image_url": None,
+            }
+            for idx, sentence in enumerate(sentences[:4])
+        ]
 
     @classmethod
     def generate_story(
@@ -107,7 +150,7 @@ class StoryGenerator:
                 ("system", STORY_PROMPT),
                 (
                     "human",
-                    "Create an interactive {genre} story with the theme '{theme}'. "
+                    "Create an interactive {genre} manga story with the theme '{theme}'. "
                     "Protagonist: {character_name}. Setting: {environment}.",
                 ),
             ]
@@ -140,7 +183,6 @@ class StoryGenerator:
             except Exception as exc:
                 last_error = exc
                 logger.warning("Story generation attempt %s failed: %s", attempt + 1, exc)
-                # Don't retry auth errors
                 if "401" in str(exc) or "UNAUTHENTICATED" in str(exc):
                     raise StoryGenerationError(cls._format_api_error(exc)) from exc
 
@@ -149,14 +191,29 @@ class StoryGenerator:
 
         final_title = cfg.get("title") or story_structure.title
 
+        char_profile = None
+        if story_structure.characterProfile:
+            char_profile = story_structure.characterProfile.model_dump()
+        else:
+            char_profile = {
+                "name": cfg.get("character_name") or "Protagonist",
+                "appearance": "Expressive eyes and determined posture",
+                "hairstyle": "Distinctive windswept hair",
+                "clothing": f"Practical {genre.lower()} attire suited for {environment}",
+                "accessories": "Traveler's satchel",
+                "personality": character_personality,
+                "relationships": "Solo traveler",
+            }
+
         story_db = Story(
             title=final_title,
             session_id=session_id,
             genre=genre,
             theme=theme,
-            character_name=cfg.get("character_name"),
-            character_personality=cfg.get("character_personality"),
-            environment=cfg.get("environment"),
+            character_name=cfg.get("character_name") or char_profile.get("name"),
+            character_personality=cfg.get("character_personality") or char_profile.get("personality"),
+            character_profile=char_profile,
+            environment=environment,
             difficulty=difficulty,
             custom_instructions=cfg.get("custom_instructions"),
             status="in_progress",
@@ -182,7 +239,7 @@ class StoryGenerator:
             StoryHistory(
                 story_id=story_db.id,
                 node_id=root_db_node.id,
-                choice_text="Adventure began",
+                choice_text="Chapter 1 began",
                 step_number=1,
             )
         )
@@ -201,7 +258,7 @@ class StoryGenerator:
         chosen_option_text: str,
         history_items: List[StoryHistory],
     ) -> StoryNode:
-        """Dynamically generate the next scene when an option has no pre-generated child node."""
+        """Dynamically generate the next manga scene when an option has no pre-generated child node."""
         llm = cls._get_llm()
         node_parser = PydanticOutputParser(pydantic_object=StoryNodeLLM)
 
@@ -211,10 +268,14 @@ class StoryGenerator:
                 history_lines.append(f"- Step {item.step_number}: {item.choice_text}")
         history_summary = "\n".join(history_lines) if history_lines else "Opening scene."
 
+        profile_str = json.dumps(
+            story.character_profile or {"name": story.character_name or "Protagonist"}
+        )
+
         prompt = ChatPromptTemplate.from_messages(
             [
                 ("system", CONTINUE_PROMPT),
-                ("human", "Continue the story now."),
+                ("human", "Continue the manga chapter now."),
             ]
         ).partial(format_instructions=node_parser.get_format_instructions())
 
@@ -223,8 +284,7 @@ class StoryGenerator:
                 "title": story.title,
                 "genre": story.genre or "Fantasy",
                 "theme": story.theme or "adventure",
-                "character_name": story.character_name or "The protagonist",
-                "character_personality": story.character_personality or "Resourceful and brave",
+                "character_profile": profile_str,
                 "environment": story.environment or "An immersive world",
                 "history_summary": history_summary,
                 "current_scene": current_node.content,
@@ -257,9 +317,13 @@ class StoryGenerator:
         node_data: StoryNodeLLM,
         is_root: bool = False,
     ) -> StoryNode:
+        panels = cls._normalize_panels(node_data)
+
         node = StoryNode(
             story_id=story_id,
+            chapter_title=node_data.chapterTitle,
             content=node_data.content,
+            panels=cast(Any, panels),
             is_root=is_root,
             is_ending=node_data.isEnding,
             is_winning_ending=node_data.isWinningEnding,

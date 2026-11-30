@@ -1,6 +1,29 @@
-from typing import List, Optional, Dict
+from typing import Any, Dict, List, Optional
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class ComicPanelSchema(BaseModel):
+    panel_number: int = 1
+    camera_angle: str = "Medium shot"
+    visual_description: str = ""
+    narration: Optional[str] = None
+    dialogue_speaker: Optional[str] = None
+    dialogue: Optional[str] = None
+    dialogue_type: str = "speech"
+    sfx: Optional[str] = None
+    effect: Optional[str] = "none"
+    image_url: Optional[str] = None
+
+
+class CharacterProfileSchema(BaseModel):
+    name: Optional[str] = None
+    appearance: Optional[str] = None
+    hairstyle: Optional[str] = None
+    clothing: Optional[str] = None
+    accessories: Optional[str] = None
+    personality: Optional[str] = None
+    relationships: Optional[str] = None
 
 
 class StoryOptionalSchema(BaseModel):
@@ -9,7 +32,9 @@ class StoryOptionalSchema(BaseModel):
 
 
 class StoryNodeBase(BaseModel):
+    chapter_title: Optional[str] = None
     content: str
+    panels: List[ComicPanelSchema] = []
     is_ending: bool = False
     is_winning_ending: bool = False
 
@@ -56,6 +81,18 @@ class StoryChoiceRequest(BaseModel):
     target_node_id: Optional[int] = None
 
 
+class PanelImageRequest(BaseModel):
+    style_mode: str = Field(default="classic_manga", pattern="^(classic_manga|color_manhwa)$")
+
+
+class PanelImageResponse(BaseModel):
+    status: str
+    image_url: Optional[str] = None
+    cached: bool = False
+    style_mode: str
+    error: Optional[str] = None
+
+
 class StorySummaryResponse(BaseModel):
     id: int
     title: str
@@ -78,6 +115,7 @@ class CompleteStoryResponse(StoryBase):
     theme: Optional[str] = None
     character_name: Optional[str] = None
     character_personality: Optional[str] = None
+    character_profile: Optional[Dict[str, Any]] = None
     environment: Optional[str] = None
     difficulty: Optional[str] = None
     custom_instructions: Optional[str] = None

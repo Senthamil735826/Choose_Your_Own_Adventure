@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Moon, Sun, Sparkles, Volume2, VolumeX, X, RotateCcw } from "lucide-react";
+import { Moon, Sun, Sparkles, Volume2, VolumeX, X, RotateCcw, BookOpen, Columns } from "lucide-react";
 import { useSettings } from "../context/SettingsContext.jsx";
 import { playUiSound } from "../utils/sound.js";
 
@@ -141,6 +141,78 @@ function SettingsModal({ isOpen, onClose }) {
                 >
                   <span className="toggle-thumb" />
                 </button>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-info">
+                  <span className="setting-icon">
+                    <BookOpen size={18} strokeWidth={1.5} />
+                  </span>
+                  <div>
+                    <div className="setting-label">Comic visual style</div>
+                    <div className="setting-desc">
+                      Classic B&amp;W Japanese manga ink or full-color fantasy manhwa
+                    </div>
+                  </div>
+                </div>
+                <div className="segmented-control" role="group" aria-label="Comic style">
+                  <button
+                    type="button"
+                    className={`segment-btn ${settings.readingMode === "classic_manga" ? "active" : ""}`}
+                    onClick={() => {
+                      updateSettings({ readingMode: "classic_manga" });
+                      playUiSound("click", settings.soundEnabled);
+                    }}
+                  >
+                    Manga
+                  </button>
+                  <button
+                    type="button"
+                    className={`segment-btn ${settings.readingMode === "color_manhwa" ? "active" : ""}`}
+                    onClick={() => {
+                      updateSettings({ readingMode: "color_manhwa" });
+                      playUiSound("click", settings.soundEnabled);
+                    }}
+                  >
+                    Manhwa
+                  </button>
+                </div>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-info">
+                  <span className="setting-icon">
+                    <Columns size={18} strokeWidth={1.5} />
+                  </span>
+                  <div>
+                    <div className="setting-label">Reader layout</div>
+                    <div className="setting-desc">
+                      Vertical webtoon scroll or page-by-page comic spread
+                    </div>
+                  </div>
+                </div>
+                <div className="segmented-control" role="group" aria-label="Reader layout">
+                  <button
+                    type="button"
+                    className={`segment-btn ${settings.layoutMode === "vertical" ? "active" : ""}`}
+                    onClick={() => {
+                      updateSettings({ layoutMode: "vertical" });
+                      playUiSound("click", settings.soundEnabled);
+                    }}
+                  >
+                    Scroll
+                  </button>
+                  <button
+                    type="button"
+                    className={`segment-btn ${settings.layoutMode === "paged" ? "active" : ""}`}
+                    onClick={() => {
+                      updateSettings({ layoutMode: "paged" });
+                      playUiSound("click", settings.soundEnabled);
+                    }}
+                  >
+                    Paged
+                  </button>
+                </div>
               </div>
             </div>
 

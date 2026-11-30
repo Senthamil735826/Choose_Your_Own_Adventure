@@ -37,6 +37,7 @@ def _ensure_columns():
             "theme": "VARCHAR",
             "character_name": "VARCHAR",
             "character_personality": "VARCHAR",
+            "character_profile": "JSON",
             "environment": "VARCHAR",
             "difficulty": "VARCHAR DEFAULT 'Medium'",
             "custom_instructions": "TEXT",
@@ -44,6 +45,10 @@ def _ensure_columns():
             "current_node_id": "INTEGER",
             "is_completed": "BOOLEAN DEFAULT FALSE",
             "updated_at": "TIMESTAMP",
+        },
+        "story_nodes": {
+            "chapter_title": "VARCHAR",
+            "panels": "JSON",
         },
         "story_jobs": {
             "config": "JSON",

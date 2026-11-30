@@ -29,14 +29,38 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=TEST_
 SAMPLE_STORY_JSON = json.dumps(
     {
         "title": "Echoes of the Clockwork Spire",
+        "characterProfile": {
+            "name": "Lyra",
+            "appearance": "Sharp amber eyes, determined expression",
+            "hairstyle": "Short silver-streaked bob",
+            "clothing": "Brass-buttoned navy coat",
+            "accessories": "Pocket chronometer",
+            "personality": "Observant",
+            "relationships": "Apprentice to Master Vance",
+        },
         "rootNode": {
+            "chapterTitle": "The Brass Gates",
             "content": "You stand before the brass gates of the Clockwork Spire.",
+            "panels": [
+                {
+                    "panelNumber": 1,
+                    "cameraAngle": "Wide cinematic shot",
+                    "visualDescription": "Lyra stands before towering brass gates in mist.",
+                    "narration": "Beyond the forgotten city, the spire hummed.",
+                    "dialogueSpeaker": "Lyra",
+                    "dialogue": "Where does this mechanism lead?",
+                    "dialogueType": "speech",
+                    "sfx": "CLANK!",
+                    "effect": "screentone",
+                }
+            ],
             "isEnding": False,
             "isWinningEnding": False,
             "options": [
                 {
                     "text": "Inspect the gear lock",
                     "nextNode": {
+                        "chapterTitle": "The Inner Sanctum",
                         "content": "You align the hidden gears and unlock the inner sanctum!",
                         "isEnding": True,
                         "isWinningEnding": True,
@@ -46,6 +70,7 @@ SAMPLE_STORY_JSON = json.dumps(
                 {
                     "text": "Force the gate open",
                     "nextNode": {
+                        "chapterTitle": "Alarm Triggered",
                         "content": "An alarm triggers and traps you in the courtyard.",
                         "isEnding": True,
                         "isWinningEnding": False,
@@ -136,8 +161,19 @@ class StoryVerseAPITests(unittest.TestCase):
         data = get_res.json()
         self.assertEqual(data["title"], "Echoes of the Clockwork Spire")
         self.assertEqual(data["genre"], "Mystery")
+        self.assertEqual(data["character_profile"]["name"], "Lyra")
+        self.assertEqual(data["root_node"]["chapter_title"], "The Brass Gates")
+        self.assertEqual(len(data["root_node"]["panels"]), 1)
         self.assertFalse(data["is_completed"])
         root_id = data["root_node"]["id"]
+
+        # Panel image endpoint (graceful handling when key is invalid/missing or cached)
+        img_res = self.client.post(
+            f"/api/stories/{story_id}/nodes/{root_id}/panels/0/image",
+            json={"style_mode": "classic_manga"},
+        )
+        self.assertEqual(img_res.status_code, 200)
+        self.assertIn(img_res.json()["status"], ["ready", "unavailable"])
 
         # Choose winning option (index 0)
         choose_res = self.client.post(

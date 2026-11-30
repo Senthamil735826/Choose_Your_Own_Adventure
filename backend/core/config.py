@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str | None = None
     GEMINI_API_KEY: str | None = None
     GEMINI_MODEL: str = "gemini-2.5-flash"
+    IMAGE_PROVIDER: str = "gemini"
+    IMAGE_MODEL: str = "gemini-2.5-flash-image"
     DEEPSEEK_API_KEY: str | None = None
 
     @field_validator("GEMINI_API_KEY", mode="before")
@@ -70,7 +72,18 @@ class Settings(BaseSettings):
 
     @property
     def allowed_origins(self) -> list[str]:
-        return [origin.strip() for origin in self.ALLOWED_ORIGINS.split(",") if origin.strip()]
+        origins = [
+            origin.strip().rstrip("/")
+            for origin in self.ALLOWED_ORIGINS.split(",")
+            if origin.strip()
+        ]
+        if not origins:
+            return [
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "http://localhost:3000",
+            ]
+        return origins
 
 
 settings = Settings()

@@ -13,8 +13,11 @@ import {
 import { useSettings } from "../context/SettingsContext.jsx";
 import { EASE_OUT_EXPO } from "../utils/motion.js";
 import { PageTransition } from "./MotionPrimitives.jsx";
+import MangaReader from "./MangaReader.jsx";
 import { getErrorMessage, storyApi } from "../util.js";
 import { playUiSound } from "../utils/sound.js";
+
+const DECISION_LETTERS = ["A", "B", "C", "D"];
 
 function StoryGame({ story, onStoryUpdated, onNewStory }) {
   const navigate = useNavigate();
@@ -24,6 +27,7 @@ function StoryGame({ story, onStoryUpdated, onNewStory }) {
   const [currentNodeId, setCurrentNodeId] = useState(
     () => story?.current_node_id || story?.root_node?.id || null
   );
+  const [selectedChoiceIdx, setSelectedChoiceIdx] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -47,6 +51,7 @@ function StoryGame({ story, onStoryUpdated, onNewStory }) {
   const chooseOption = async (option, index) => {
     if (submitting || !activeNodeId) return;
     setSubmitting(true);
+    setSelectedChoiceIdx(index);
     setActionError(null);
     playUiSound("choice", settings.soundEnabled);
 
@@ -72,6 +77,7 @@ function StoryGame({ story, onStoryUpdated, onNewStory }) {
       setActionError(getErrorMessage(err, "Could not process your choice. Please try again."));
     } finally {
       setSubmitting(false);
+      setSelectedChoiceIdx(null);
     }
   };
 
@@ -153,9 +159,12 @@ function StoryGame({ story, onStoryUpdated, onNewStory }) {
               exit={animate ? { opacity: 0, y: -6 } : undefined}
               transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
             >
-              <div className="narration-panel">
-                <p className="scene-text">{currentNode.content}</p>
-              </div>
+              <MangaReader
+                key={activeNodeId}
+                story={story}
+                node={currentNode}
+                chapterNumber={currentChapter}
+              />
 
               {isEnding ? (
                 <div
@@ -180,33 +189,36 @@ function StoryGame({ story, onStoryUpdated, onNewStory }) {
               ) : (
                 <div className="story-options">
                   <h3>Choose your next move</h3>
-                  <div className="options-list">
-                    {options.map((option, index) => (
-                      <motion.button
-                        key={`${activeNodeId}-${index}`}
-                        type="button"
-                        onClick={() => chooseOption(option, index)}
-                        className="option-btn"
-                        disabled={submitting}
-                        whileHover={animate && !submitting ? { x: 3 } : undefined}
-                        whileTap={animate && !submitting ? { scale: 0.99 } : undefined}
-                      >
-                        <span className="option-left">
-                          <span className="option-index">
-                            {String(index + 1).padStart(2, "0")}
-                          </span>
-                          <span className="option-text">{option.text}</span>
-                        </span>
-                        <ChevronRight
-                          size={16}
-                          strokeWidth={1.5}
-                          className="option-chevron"
-                        />
-                      </motion.button>
-                    ))}
+                  <div className="decision-cards-grid">
+                    {options.map((option, index) => {
+                      const letter = DECISION_LETTERS[index] || String(index + 1);
+                      const isSelected = selectedChoiceIdx === index;
+
+                      return (
+                        <motion.button
+                          key={`${activeNodeId}-${index}`}
+                          type="button"
+                          onClick={() => chooseOption(option, index)}
+                          className={`decision-card ${isSelected ? "selected" : ""}`}
+                          disabled={submitting}
+                          whileHover={animate && !submitting ? { y: -2 } : undefined}
+                          whileTap={animate && !submitting ? { scale: 0.98 } : undefined}
+                        >
+                          <div className="decision-card-top">
+                            <span className="decision-letter">{letter}</span>
+                            <ChevronRight
+                              size={16}
+                              strokeWidth={1.5}
+                              className="option-chevron"
+                            />
+                          </div>
+                          <span className="decision-text">{option.text}</span>
+                        </motion.button>
+                      );
+                    })}
                   </div>
                   {submitting && (
-                    <p className="submitting-note">Advancing your chronicle...</p>
+                    <p className="submitting-note">Generating next manga chapter...</p>
                   )}
                 </div>
               )}

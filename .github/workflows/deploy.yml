@@ -38,8 +38,8 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         env:
-          # IMPORTANT: Replace the URL below with your actual Vercel backend URL!
-          VITE_API_BASE_URL: https://YOUR-VERCEL-BACKEND.vercel.app/api
+          # Set VITE_API_URL in GitHub Repository Variables (Settings -> Secrets and variables -> Actions -> Variables)
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: npm run build
 
       - name: Setup Pages

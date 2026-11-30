@@ -1,3 +1,4 @@
+import base64
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -6,15 +7,18 @@ from typing import List, Optional
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
+from core.image_generator import ComicImageGenerator
 from core.story_generator import StoryGenerationError, StoryGenerator
 from db.database import SessionLocal, get_db
 from models.job import StoryJob
-from models.story import Story, StoryHistory, StoryNode
+from models.story import ComicImage, Story, StoryHistory, StoryNode
 from schemas.job import StoryJobResponse
 from schemas.story import (
     CompleteStoryNodeResponse,
     CompleteStoryResponse,
     CreateStoryRequest,
+    PanelImageRequest,
+    PanelImageResponse,
     StoryChoiceRequest,
     StoryHistoryItemResponse,
     StorySummaryResponse,
@@ -315,6 +319,61 @@ def delete_story(story_id: int, db: Session = Depends(get_db)):
     return {"deleted": True, "story_id": story_id}
 
 
+@router.post("/{story_id}/nodes/{node_id}/panels/{panel_index}/image", response_model=PanelImageResponse)
+def generate_panel_image(
+    story_id: int,
+    node_id: int,
+    panel_index: int,
+    payload: PanelImageRequest,
+    db: Session = Depends(get_db),
+):
+    story = db.query(Story).filter(Story.id == story_id).first()
+    if not story:
+        raise HTTPException(status_code=404, detail="Story not found")
+
+    node = (
+        db.query(StoryNode)
+        .filter(StoryNode.id == node_id, StoryNode.story_id == story_id)
+        .first()
+    )
+    if not node:
+        raise HTTPException(status_code=404, detail="Story scene not found")
+
+    panels = list(node.panels or [])
+    if panel_index < 0 or panel_index >= len(panels):
+        raise HTTPException(status_code=404, detail="Comic panel not found")
+
+    result = ComicImageGenerator.get_or_generate_panel_image(
+        db=db,
+        panel=panels[panel_index],
+        character_profile=story.character_profile,
+        environment=story.environment,
+        genre=story.genre,
+        style_mode=payload.style_mode,
+    )
+
+    if result["status"] == "ready" and result["image_url"]:
+        panels[panel_index] = {**panels[panel_index], "image_url": result["image_url"]}
+        node.panels = panels
+        db.commit()
+
+    return PanelImageResponse(**result)
+
+
+@router.get("/images/{cache_key}")
+def get_cached_panel_image(cache_key: str, db: Session = Depends(get_db)):
+    record = db.query(ComicImage).filter(ComicImage.cache_key == cache_key).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Panel image not found")
+
+    raw_bytes = base64.b64decode(record.image_b64)
+    return Response(
+        content=raw_bytes,
+        media_type=record.mime_type or "image/png",
+        headers={"Cache-Control": "public, max-age=31536000"},
+    )
+
+
 def build_complete_story_tree(db: Session, story: Story) -> CompleteStoryResponse:
     nodes = db.query(StoryNode).filter(StoryNode.story_id == story.id).all()
 
@@ -322,7 +381,9 @@ def build_complete_story_tree(db: Session, story: Story) -> CompleteStoryRespons
     for node in nodes:
         node_response = CompleteStoryNodeResponse(
             id=node.id,
+            chapter_title=node.chapter_title,
             content=node.content,
+            panels=node.panels or [],
             is_ending=node.is_ending,
             is_winning_ending=node.is_winning_ending,
             options=node.options or [],
@@ -349,6 +410,7 @@ def build_complete_story_tree(db: Session, story: Story) -> CompleteStoryRespons
         theme=story.theme,
         character_name=story.character_name,
         character_personality=story.character_personality,
+        character_profile=story.character_profile,
         environment=story.environment,
         difficulty=story.difficulty,
         custom_instructions=story.custom_instructions,

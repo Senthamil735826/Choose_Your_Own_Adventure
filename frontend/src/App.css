@@ -1268,3 +1268,478 @@ button:disabled {
     padding: 16px;
   }
 }
+
+/* ==========================================================================
+   MANGA / MANHWA COMIC READER
+   ========================================================================== */
+
+.manga-reader {
+  margin-bottom: 28px;
+}
+
+.manga-chapter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.manga-chapter-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chapter-tag {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-blue);
+}
+
+.manga-chapter-heading h3 {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.manga-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.compact-btn {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+/* Character Reference Sheet */
+.character-sheet-panel {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.character-sheet-panel h4 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+}
+
+.character-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.character-sheet-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sheet-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Comic Panels Flow */
+.comic-panels-flow {
+  display: grid;
+  gap: 16px;
+}
+
+.comic-panels-flow.layout-vertical {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.comic-panels-flow.layout-paged {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.comic-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.comic-panel.panel-wide {
+  grid-column: 1 / -1;
+}
+
+/* Classic Manga B&W Ink + Screentone */
+.mode-classic_manga .comic-panel {
+  background: #f5f4ef;
+  color: #111318;
+  border: 2.5px solid #111318;
+  box-shadow: 4px 4px 0 rgba(17, 19, 24, 0.85);
+}
+
+.mode-classic_manga .panel-illustration-img {
+  filter: grayscale(100%) contrast(1.18);
+}
+
+.mode-classic_manga .comic-panel.effect-screentone::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(17, 19, 24, 0.08) 1px, transparent 1px);
+  background-size: 6px 6px;
+  z-index: 0;
+}
+
+.mode-classic_manga .panel-storyboard-frame {
+  background: #ffffff;
+  color: #111318;
+  border: 1.5px dashed rgba(17, 19, 24, 0.35);
+}
+
+.mode-classic_manga .panel-visual-desc {
+  color: #1e293b;
+}
+
+.mode-classic_manga .panel-art-note {
+  color: #475569;
+}
+
+.mode-classic_manga .camera-badge {
+  background: #111318;
+  color: #ffffff;
+}
+
+.mode-classic_manga .panel-retry-btn {
+  background: #e2e8f0;
+  color: #111318;
+}
+
+/* Color Manhwa Mode */
+.mode-color_manhwa .comic-panel {
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-card);
+}
+
+/* Panel Effects */
+.comic-panel.effect-speed_lines .panel-artwork-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    -25deg,
+    transparent,
+    transparent 14px,
+    rgba(255, 255, 255, 0.06) 14px,
+    rgba(255, 255, 255, 0.06) 15px
+  );
+}
+
+.comic-panel.effect-impact .panel-artwork-stage {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: -4px;
+}
+
+.panel-artwork-stage {
+  position: relative;
+  min-height: 200px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+.panel-wide .panel-artwork-stage {
+  min-height: 240px;
+}
+
+.panel-illustration-img {
+  width: 100%;
+  height: 100%;
+  max-height: 360px;
+  object-fit: cover;
+  cursor: zoom-in;
+  display: block;
+}
+
+.panel-zoom-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 6px;
+  background: rgba(9, 12, 24, 0.72);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.panel-loading-skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.panel-storyboard-frame {
+  width: 100%;
+  min-height: 190px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface);
+  border-radius: 6px;
+}
+
+.panel-storyboard-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.camera-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent-blue);
+}
+
+.panel-retry-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.panel-visual-desc {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.panel-art-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* SFX Typography */
+.comic-sfx {
+  position: absolute;
+  bottom: 12px;
+  right: 14px;
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  background: rgba(17, 19, 24, 0.86);
+  border: 2px solid #ffffff;
+  padding: 3px 10px;
+  border-radius: 4px;
+  transform: rotate(-4deg);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Narration Box */
+.comic-narration-box {
+  position: relative;
+  z-index: 1;
+  background: #fffbeb;
+  color: #1e293b;
+  border: 2px solid #1e293b;
+  padding: 10px 14px;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Speech & Thought Bubbles */
+.comic-bubble {
+  position: relative;
+  z-index: 1;
+  background: #ffffff;
+  color: #111318;
+  border: 2px solid #111318;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.speech-bubble {
+  border-radius: 16px 16px 16px 4px;
+}
+
+.thought-bubble {
+  border-radius: 22px;
+  border-style: dashed;
+}
+
+.bubble-speaker {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4f46e5;
+  margin-bottom: 2px;
+}
+
+/* Paged Navigation */
+.comic-page-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.page-counter {
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* Zoom Modal */
+.zoom-modal-card {
+  position: relative;
+  max-width: 900px;
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.zoom-close-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+}
+
+.zoom-modal-img {
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  display: block;
+  background: #090c18;
+}
+
+.zoom-modal-img.mode-classic_manga {
+  filter: grayscale(100%) contrast(1.18);
+}
+
+.zoom-modal-caption {
+  padding: 16px 20px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Decision Cards (A / B / C) */
+.decision-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.decision-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 12px;
+}
+
+.decision-card:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+}
+
+.decision-card.selected {
+  border-color: var(--accent-blue);
+  background: var(--accent-soft);
+}
+
+.decision-card-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.decision-letter {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.decision-text {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+@media (max-width: 720px) {
+  .comic-panels-flow.layout-vertical,
+  .comic-panels-flow.layout-paged,
+  .decision-cards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .comic-panel.panel-wide {
+    grid-column: auto;
+  }
+}
