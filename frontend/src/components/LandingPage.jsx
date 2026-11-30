@@ -1,63 +1,83 @@
 import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+import {
+  ArrowRight,
+  BookOpen,
+  Compass,
+  GitBranch,
+  Flame,
+  Rocket,
+  Search,
+  Shield,
+  Sword,
+  Cpu,
+} from "lucide-react";
+import { useSettings } from "../context/SettingsContext.jsx";
+import { EASE_OUT_EXPO } from "../utils/motion.js";
+import { PageTransition } from "./MotionPrimitives.jsx";
+import { playUiSound } from "../utils/sound.js";
+
+const FEATURE_HIGHLIGHTS = [
+  {
+    icon: GitBranch,
+    title: "Endless Paths",
+    description:
+      "Every story branches into distinct scenes shaped by your character, setting, and stakes.",
+  },
+  {
+    icon: Compass,
+    title: "Your Choices",
+    description:
+      "Make meaningful decisions that carry forward through the narrative without losing continuity.",
+  },
+  {
+    icon: BookOpen,
+    title: "Unique Endings",
+    description:
+      "Discover triumphant victories or dramatic conclusions, and replay to explore alternate fates.",
+  },
+];
 
 const FEATURED_CATEGORIES = [
   {
     genre: "Fantasy",
-    emoji: "🐉",
+    icon: Sword,
     description: "Ancient prophecies, enchanted realms, and mythical quests.",
   },
   {
     genre: "Science Fiction",
-    emoji: "🚀",
-    description: "Deep space expeditions, AI uprisings, and distant worlds.",
+    icon: Rocket,
+    description: "Deep space expeditions, orbital stations, and distant worlds.",
   },
   {
     genre: "Mystery",
-    emoji: "🕵️",
+    icon: Search,
     description: "Hidden clues, locked-room puzzles, and gripping twists.",
   },
   {
     genre: "Horror",
-    emoji: "🕯️",
+    icon: Flame,
     description: "Haunted manors, eerie whispers, and survival choices.",
   },
   {
     genre: "Adventure",
-    emoji: "🧭",
+    icon: Compass,
     description: "Lost temples, uncharted islands, and daring escapes.",
   },
   {
     genre: "Cyberpunk",
-    emoji: "⚡",
+    icon: Cpu,
     description: "Neon megacities, rogue hackers, and corporate intrigue.",
-  },
-];
-
-const HOW_IT_WORKS = [
-  {
-    step: "01",
-    title: "Craft Your World",
-    description:
-      "Choose a genre, theme, protagonist, personality, and setting—or add your own custom twists.",
-  },
-  {
-    step: "02",
-    title: "AI Builds the Branching Plot",
-    description:
-      "Google Gemini generates an interactive narrative with consistent characters and meaningful stakes.",
-  },
-  {
-    step: "03",
-    title: "Shape Your Destiny",
-    description:
-      "Every decision alters the storyline, leading to distinct consequences and multiple possible endings.",
   },
 ];
 
 function LandingPage() {
   const navigate = useNavigate();
+  const { settings } = useSettings();
+  const animate = settings.animationsEnabled;
 
   const handleStartAdventure = (genre) => {
+    playUiSound("click", settings.soundEnabled);
     if (genre) {
       navigate(`/create?genre=${encodeURIComponent(genre)}`);
     } else {
@@ -66,69 +86,121 @@ function LandingPage() {
   };
 
   return (
-    <div className="landing-page">
-      <section className="hero-section">
-        <div className="hero-badge">AI-Powered Interactive Fiction</div>
-        <h1>Step Inside Your Own Living Story</h1>
-        <p className="hero-subtitle">
-          StoryVerse transforms your ideas into branching, playable adventures.
-          Define your hero, shape the world, and make choices that truly matter.
-        </p>
-        <div className="hero-actions">
-          <button
-            className="primary-cta-btn"
-            onClick={() => handleStartAdventure()}
-          >
-            Start Your Adventure
-          </button>
-          <button
-            className="secondary-cta-btn"
-            onClick={() => navigate("/stories")}
-          >
-            Browse My Stories
-          </button>
+    <PageTransition className="landing-page">
+      <section className="hero-scene">
+        <div className="hero-media" aria-hidden="true">
+          <img
+            src={`${import.meta.env.BASE_URL}image/hero-fantasy.jpg`}
+            alt=""
+            className="hero-bg-image"
+          />
+          <div className="hero-scrim" />
+        </div>
+
+        <motion.div
+          className="hero-content"
+          initial={animate ? { opacity: 0, y: 16 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.42, ease: EASE_OUT_EXPO }}
+        >
+          <span className="hero-eyebrow">StoryVerse Interactive Fiction</span>
+          <h1>Choose Your Own Adventure</h1>
+          <p className="hero-subtitle">
+            Craft a world, step into your hero&apos;s shoes, and shape an evolving
+            story where every decision carves a different path.
+          </p>
+
+          <div className="hero-actions">
+            <motion.button
+              type="button"
+              className="primary-btn hero-primary-btn"
+              whileHover={animate ? { y: -1 } : undefined}
+              whileTap={animate ? { scale: 0.98 } : undefined}
+              onClick={() => handleStartAdventure()}
+            >
+              Start New Story
+              <ArrowRight size={17} strokeWidth={1.75} />
+            </motion.button>
+            <motion.button
+              type="button"
+              className="secondary-btn hero-secondary-btn"
+              whileHover={animate ? { y: -1 } : undefined}
+              whileTap={animate ? { scale: 0.98 } : undefined}
+              onClick={() => {
+                playUiSound("click", settings.soundEnabled);
+                navigate("/stories");
+              }}
+            >
+              Browse Stories
+            </motion.button>
+          </div>
+        </motion.div>
+      </section>
+
+      <section className="highlights-section">
+        <div className="highlights-grid">
+          {FEATURE_HIGHLIGHTS.map((item, idx) => {
+            const Icon = item.icon;
+            return (
+              <motion.div
+                key={item.title}
+                className="highlight-card"
+                initial={animate ? { opacity: 0, y: 12 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.35,
+                  delay: animate ? 0.08 * idx : 0,
+                  ease: EASE_OUT_EXPO,
+                }}
+              >
+                <div className="highlight-icon">
+                  <Icon size={18} strokeWidth={1.5} />
+                </div>
+                <h3>{item.title}</h3>
+                <p>{item.description}</p>
+              </motion.div>
+            );
+          })}
         </div>
       </section>
 
       <section className="categories-section">
         <div className="section-header">
-          <h2>Featured Story Genres</h2>
-          <p>Pick a genre to jump straight into story creation</p>
+          <h2>Explore story worlds</h2>
+          <p>Select a genre to pre-configure your next adventure</p>
         </div>
         <div className="categories-grid">
-          {FEATURED_CATEGORIES.map((cat) => (
-            <button
-              key={cat.genre}
-              type="button"
-              className="category-card"
-              onClick={() => handleStartAdventure(cat.genre)}
-            >
-              <span className="category-emoji" aria-hidden="true">
-                {cat.emoji}
-              </span>
-              <h3>{cat.genre}</h3>
-              <p>{cat.description}</p>
-            </button>
-          ))}
+          {FEATURED_CATEGORIES.map((cat, idx) => {
+            const Icon = cat.icon;
+            return (
+              <motion.button
+                key={cat.genre}
+                type="button"
+                className="category-card"
+                initial={animate ? { opacity: 0, y: 10 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.3,
+                  delay: animate ? 0.04 * idx : 0,
+                  ease: EASE_OUT_EXPO,
+                }}
+                whileTap={animate ? { scale: 0.99 } : undefined}
+                onClick={() => handleStartAdventure(cat.genre)}
+              >
+                <div className="category-card-top">
+                  <span className="category-icon">
+                    <Icon size={18} strokeWidth={1.5} />
+                  </span>
+                  <Shield size={14} strokeWidth={1.5} className="category-arrow" />
+                </div>
+                <h3>{cat.genre}</h3>
+                <p>{cat.description}</p>
+              </motion.button>
+            );
+          })}
         </div>
       </section>
-
-      <section className="how-it-works-section">
-        <div className="section-header">
-          <h2>How StoryVerse Works</h2>
-          <p>From your imagination to an interactive adventure in seconds</p>
-        </div>
-        <div className="steps-grid">
-          {HOW_IT_WORKS.map((item) => (
-            <div key={item.step} className="step-card">
-              <span className="step-number">{item.step}</span>
-              <h3>{item.title}</h3>
-              <p>{item.description}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
+    </PageTransition>
   );
 }
 

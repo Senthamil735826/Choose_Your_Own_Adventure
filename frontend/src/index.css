@@ -1,17 +1,62 @@
-:root {
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --secondary: #0f766e;
-  --accent: #0ea5e9;
-  --text: #1e293b;
+@import url("https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap");
+
+:root,
+[data-theme="dark"] {
+  --bg: #090c18;
+  --surface: #111528;
+  --surface-raised: #171c34;
+  --surface-hover: #1d2340;
+  --border: rgba(226, 232, 240, 0.09);
+  --border-strong: rgba(226, 232, 240, 0.16);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b95b0;
+
+  --accent: #7c5cff;
+  --accent-hover: #6c47ff;
+  --accent-soft: rgba(124, 92, 255, 0.14);
+  --accent-blue: #38bdf8;
+
+  --success: #34d399;
+  --success-bg: rgba(52, 211, 153, 0.12);
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.12);
+  --warning: #fbbf24;
+  --warning-bg: rgba(251, 191, 36, 0.12);
+
+  --nav-bg: rgba(9, 12, 24, 0.78);
+  --shadow-card: 0 12px 32px rgba(2, 6, 23, 0.45);
+  --font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+}
+
+[data-theme="light"] {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-raised: #efede7;
+  --surface-hover: #e7e4dc;
+  --border: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.18);
+
+  --text-primary: #141726;
+  --text-secondary: #334155;
   --text-muted: #64748b;
-  --bg: #f8fafc;
-  --card-bg: #ffffff;
-  --border: #e2e8f0;
-  --success: #16a34a;
-  --danger: #dc2626;
-  --radius: 12px;
-  --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -4px rgba(15, 23, 42, 0.04);
+
+  --accent: #5b3df5;
+  --accent-hover: #4c2de0;
+  --accent-soft: rgba(91, 61, 245, 0.1);
+  --accent-blue: #0284c7;
+
+  --success: #15803d;
+  --success-bg: rgba(21, 128, 61, 0.1);
+  --danger: #b91c1c;
+  --danger-bg: rgba(185, 28, 28, 0.1);
+  --warning: #b45309;
+  --warning-bg: rgba(180, 83, 9, 0.1);
+
+  --nav-bg: rgba(246, 245, 241, 0.85);
+  --shadow-card: 0 10px 28px rgba(15, 23, 42, 0.07);
 }
 
 * {
@@ -21,11 +66,20 @@
 }
 
 body {
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 16px;
   line-height: 1.6;
-  color: var(--text);
+  color: var(--text-primary);
   background-color: var(--bg);
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+[data-animations="off"] *,
+[data-animations="off"] *::before,
+[data-animations="off"] *::after {
+  animation: none !important;
+  transition: none !important;
 }
 
 #root {

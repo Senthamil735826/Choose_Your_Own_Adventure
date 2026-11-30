@@ -1,5 +1,10 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { motion } from "framer-motion";
+import { Sparkles } from "lucide-react";
+import { useSettings } from "../context/SettingsContext.jsx";
+import { PageTransition } from "./MotionPrimitives.jsx";
+import { playUiSound } from "../utils/sound.js";
 
 const GENRES = [
   "Fantasy",
@@ -27,6 +32,8 @@ const QUICK_THEMES = [
 function ThemeInput({ onSubmit, disabled = false }) {
   const [searchParams] = useSearchParams();
   const initialGenre = searchParams.get("genre");
+  const { settings } = useSettings();
+  const animate = settings.animationsEnabled;
 
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState(
@@ -48,6 +55,7 @@ function ThemeInput({ onSubmit, disabled = false }) {
       return;
     }
 
+    playUiSound("choice", settings.soundEnabled);
     setError("");
     onSubmit({
       title: title.trim() || null,
@@ -62,20 +70,22 @@ function ThemeInput({ onSubmit, disabled = false }) {
   };
 
   return (
-    <div className="theme-input-container">
-      <h2>Configure Your Adventure</h2>
-      <p>Customize the world, hero, and stakes—then let StoryVerse AI bring it to life.</p>
+    <PageTransition className="theme-input-container">
+      <div className="form-header">
+        <h2>Configure your adventure</h2>
+        <p>Define the world, protagonist, and stakes for your branching narrative.</p>
+      </div>
 
       <form onSubmit={handleSubmit} className="story-config-form">
         <div className="form-grid">
           <div className="form-field">
-            <label htmlFor="story-title">Story Title (Optional)</label>
+            <label htmlFor="story-title">Story title</label>
             <input
               id="story-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Echoes of the Sunken Spire"
+              placeholder="Echoes of the Sunken Spire"
               disabled={disabled}
             />
           </div>
@@ -99,7 +109,7 @@ function ThemeInput({ onSubmit, disabled = false }) {
 
         <div className="form-field">
           <label htmlFor="story-theme">
-            Story Theme / Core Premise <span className="required-mark">*</span>
+            Core premise <span className="required-mark">*</span>
           </label>
           <input
             id="story-theme"
@@ -109,20 +119,21 @@ function ThemeInput({ onSubmit, disabled = false }) {
               setTheme(e.target.value);
               if (error) setError("");
             }}
-            placeholder="e.g. A clockmaker discovers a portal hidden inside an antique grandfather clock"
+            placeholder="A clockmaker discovers a portal hidden inside an antique grandfather clock"
             className={error ? "error" : ""}
             disabled={disabled}
           />
           {error && <p className="error-text">{error}</p>}
 
           <div className="quick-themes">
-            <span>Ideas:</span>
+            <span className="quick-themes-label">Prompts</span>
             {QUICK_THEMES.map((sample) => (
               <button
                 key={sample}
                 type="button"
                 className="chip-btn"
                 onClick={() => {
+                  playUiSound("click", settings.soundEnabled);
                   setTheme(sample);
                   setError("");
                 }}
@@ -136,25 +147,25 @@ function ThemeInput({ onSubmit, disabled = false }) {
 
         <div className="form-grid">
           <div className="form-field">
-            <label htmlFor="character-name">Main Character Name</label>
+            <label htmlFor="character-name">Main character</label>
             <input
               id="character-name"
               type="text"
               value={characterName}
               onChange={(e) => setCharacterName(e.target.value)}
-              placeholder="e.g. Lyra Vance"
+              placeholder="Lyra Vance"
               disabled={disabled}
             />
           </div>
 
           <div className="form-field">
-            <label htmlFor="character-personality">Character Personality</label>
+            <label htmlFor="character-personality">Personality</label>
             <input
               id="character-personality"
               type="text"
               value={characterPersonality}
               onChange={(e) => setCharacterPersonality(e.target.value)}
-              placeholder="e.g. Clever, cautious, fiercely loyal"
+              placeholder="Clever, cautious, fiercely loyal"
               disabled={disabled}
             />
           </div>
@@ -162,19 +173,19 @@ function ThemeInput({ onSubmit, disabled = false }) {
 
         <div className="form-grid">
           <div className="form-field">
-            <label htmlFor="story-environment">Environment / Setting</label>
+            <label htmlFor="story-environment">Setting</label>
             <input
               id="story-environment"
               type="text"
               value={environment}
               onChange={(e) => setEnvironment(e.target.value)}
-              placeholder="e.g. Fog-shrouded Victorian harbor"
+              placeholder="Fog-shrouded Victorian harbor"
               disabled={disabled}
             />
           </div>
 
           <div className="form-field">
-            <label htmlFor="story-difficulty">Complexity / Difficulty</label>
+            <label htmlFor="story-difficulty">Complexity</label>
             <select
               id="story-difficulty"
               value={difficulty}
@@ -191,22 +202,29 @@ function ThemeInput({ onSubmit, disabled = false }) {
         </div>
 
         <div className="form-field">
-          <label htmlFor="custom-instructions">Additional Custom Instructions (Optional)</label>
+          <label htmlFor="custom-instructions">Custom instructions</label>
           <textarea
             id="custom-instructions"
             rows={3}
             value={customInstructions}
             onChange={(e) => setCustomInstructions(e.target.value)}
-            placeholder="Any specific twists, companions, or tone preferences..."
+            placeholder="Specific twists, companions, or tone preferences"
             disabled={disabled}
           />
         </div>
 
-        <button type="submit" className="generate-btn" disabled={disabled}>
-          {disabled ? "Generating..." : "Generate Interactive Story"}
-        </button>
+        <motion.button
+          type="submit"
+          className="primary-btn generate-btn"
+          disabled={disabled}
+          whileHover={animate && !disabled ? { y: -1 } : undefined}
+          whileTap={animate && !disabled ? { scale: 0.99 } : undefined}
+        >
+          <Sparkles size={17} strokeWidth={1.5} />
+          {disabled ? "Generating story" : "Generate interactive story"}
+        </motion.button>
       </form>
-    </div>
+    </PageTransition>
   );
 }
 
