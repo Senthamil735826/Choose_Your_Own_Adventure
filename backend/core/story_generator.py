@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import time
 from typing import Any, Dict, List, Optional, cast
 
 from dotenv import load_dotenv
@@ -33,6 +34,8 @@ class StoryGenerator:
         return ChatGoogleGenerativeAI(
             model=settings.GEMINI_MODEL,
             google_api_key=settings.GEMINI_API_KEY,
+            timeout=60,
+            max_retries=1,
         )
 
     @staticmethod
@@ -78,6 +81,8 @@ class StoryGenerator:
             )
         if "429" in msg or "rate limit" in lowered or "quota" in lowered or "resource_exhausted" in lowered:
             return "AI rate limit or quota exceeded. Please wait a moment and try again."
+        if "503" in msg or "unavailable" in lowered or "high demand" in lowered:
+            return "Gemini AI is temporarily busy (503 high demand). Please try again in a few moments."
         if "timeout" in lowered or "timed out" in lowered:
             return "AI request timed out. Please try again."
         return "Story generation failed due to an AI service error. Please try again."
@@ -185,6 +190,8 @@ class StoryGenerator:
                 logger.warning("Story generation attempt %s failed: %s", attempt + 1, exc)
                 if "401" in str(exc) or "UNAUTHENTICATED" in str(exc):
                     raise StoryGenerationError(cls._format_api_error(exc)) from exc
+                if attempt == 0:
+                    time.sleep(2)
 
         if story_structure is None:
             raise StoryGenerationError(cls._format_api_error(last_error or Exception("Unknown error")))

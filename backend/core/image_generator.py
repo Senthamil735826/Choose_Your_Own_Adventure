@@ -8,6 +8,7 @@ from google.genai import types
 from sqlalchemy.orm import Session
 
 from core.config import settings
+from core.storage import NeonObjectStorage
 from models.story import ComicImage
 
 logger = logging.getLogger(__name__)
@@ -162,10 +163,19 @@ class ComicImageGenerator:
                     "error": "Image model did not return image bytes for this panel.",
                 }
 
-            encoded = base64.b64encode(image_bytes).decode("ascii")
+            ext = "jpg" if "jpeg" in mime_type or "jpg" in mime_type else "png"
+            storage_key = f"panels/{cache_key}.{ext}"
+            stored_in_s3 = NeonObjectStorage.upload_bytes(
+                key=storage_key,
+                data=image_bytes,
+                content_type=mime_type,
+            )
+
+            encoded = None if stored_in_s3 else base64.b64encode(image_bytes).decode("ascii")
             record = ComicImage(
                 cache_key=cache_key,
                 mime_type=mime_type,
+                storage_key=storage_key if stored_in_s3 else None,
                 image_b64=encoded,
                 style_mode=style_mode,
                 prompt_used=prompt,

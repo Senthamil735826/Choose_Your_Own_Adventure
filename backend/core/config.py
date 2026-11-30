@@ -4,26 +4,39 @@ from pathlib import Path
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BACKEND_ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+ROOT_ENV_LOCAL_FILE = Path(__file__).resolve().parents[2] / ".env.local"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file = Path(__file__).resolve().parents[1] / ".env",
+        env_file=(BACKEND_ENV_FILE, ROOT_ENV_LOCAL_FILE),
         env_file_encoding="utf-8",
         case_sensitive=True,
+        extra="ignore",
     )
 
     API_PREFIX: str = "/api"
     DEBUG: bool = False
 
     DATABASE_URL: str | None = None
+    DATABASE_URL_UNPOOLED: str | None = None
 
     ALLOWED_ORIGINS: str = ""
 
     OPENAI_API_KEY: str | None = None
     GEMINI_API_KEY: str | None = None
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.8-flash"
     IMAGE_PROVIDER: str = "gemini"
     IMAGE_MODEL: str = "gemini-2.5-flash-image"
     DEEPSEEK_API_KEY: str | None = None
+
+    # Neon Object Storage (S3-compatible)
+    AWS_ACCESS_KEY_ID: str | None = None
+    AWS_SECRET_ACCESS_KEY: str | None = None
+    AWS_ENDPOINT_URL_S3: str | None = None
+    AWS_REGION: str = "us-east-1"
+    NEON_STORAGE_BUCKET: str = "uploads"
 
     @field_validator("GEMINI_API_KEY", mode="before")
     @classmethod
@@ -32,8 +45,6 @@ class Settings(BaseSettings):
             stripped = value.strip()
             return stripped or None
         return value
-
-
 
     @field_validator("DEBUG", mode="before")
     @classmethod

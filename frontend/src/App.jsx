@@ -4,7 +4,7 @@ import { BrowserRouter as Router, Routes, Route, NavLink, Link, useLocation } fr
 import { AnimatePresence } from "framer-motion";
 import { Settings } from "lucide-react";
 import { SettingsProvider, useSettings } from "./context/SettingsContext.jsx";
-import { AmbientBackdrop } from "./components/MotionPrimitives.jsx";
+import LivingTextWall from "./components/LivingTextWall.jsx";
 import SettingsModal from "./components/SettingsModal.jsx";
 import LandingPage from "./components/LandingPage.jsx";
 import StoryLoader from "./components/StoryLoader.jsx";
@@ -32,7 +32,7 @@ function AppShell() {
 
   return (
     <div className="app-shell">
-      <AmbientBackdrop />
+      <LivingTextWall />
 
       <nav className="navbar">
         <Link

@@ -3,7 +3,11 @@ __pycache__/
 *.py[cod]
 .venv/
 backend/.env
+.env.local
+.neon/
 .env
+.env.local
+.neon/
 
 # Node / Frontend
 node_modules/
@@ -19,3 +23,7 @@ backend/tests/*.db
 .vscode/
 .idea/
 .DS_Store
+.neon
+.env
+.env.local
+.neon/.local

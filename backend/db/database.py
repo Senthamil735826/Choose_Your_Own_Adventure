@@ -5,15 +5,23 @@ from sqlalchemy.ext.declarative import declarative_base
 # pyrefly: ignore [missing-import]
 from core.config import settings
 
-connect_args = {}
-if settings.DATABASE_URL and settings.DATABASE_URL.startswith("sqlite"):
-    connect_args = {"check_same_thread": False}
+is_sqlite = bool(settings.DATABASE_URL and settings.DATABASE_URL.startswith("sqlite"))
 
-engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args=connect_args,
-    pool_pre_ping=True,
-)
+if is_sqlite:
+    engine = create_engine(
+        settings.DATABASE_URL,
+        connect_args={"check_same_thread": False},
+        pool_pre_ping=True,
+    )
+else:
+    engine = create_engine(
+        settings.DATABASE_URL,
+        connect_args={"connect_timeout": 10},
+        pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=10,
+        pool_recycle=300,
+    )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -53,6 +61,9 @@ def _ensure_columns():
         "story_jobs": {
             "config": "JSON",
             "progress_message": "VARCHAR",
+        },
+        "comic_images": {
+            "storage_key": "VARCHAR",
         },
     }
 

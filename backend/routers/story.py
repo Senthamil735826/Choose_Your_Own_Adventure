@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, 
 from sqlalchemy.orm import Session
 
 from core.image_generator import ComicImageGenerator
+from core.storage import NeonObjectStorage
 from core.story_generator import StoryGenerationError, StoryGenerator
 from db.database import SessionLocal, get_db
 from models.job import StoryJob
@@ -366,7 +367,14 @@ def get_cached_panel_image(cache_key: str, db: Session = Depends(get_db)):
     if not record:
         raise HTTPException(status_code=404, detail="Panel image not found")
 
-    raw_bytes = base64.b64decode(record.image_b64)
+    raw_bytes = None
+    if record.storage_key:
+        raw_bytes = NeonObjectStorage.download_bytes(record.storage_key)
+    if raw_bytes is None and record.image_b64:
+        raw_bytes = base64.b64decode(record.image_b64)
+    if raw_bytes is None:
+        raise HTTPException(status_code=404, detail="Panel image payload not found")
+
     return Response(
         content=raw_bytes,
         media_type=record.mime_type or "image/png",
