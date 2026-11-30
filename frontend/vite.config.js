@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
 
-  base: '/Choose_Your_Own_Adventure/',
+  base: process.env.VERCEL ? '/' : '/Choose_Your_Own_Adventure/',
 
   server: {
     proxy: {

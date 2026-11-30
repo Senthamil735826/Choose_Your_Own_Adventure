@@ -20,7 +20,16 @@ class Settings(BaseSettings):
 
     OPENAI_API_KEY: str | None = None
     GEMINI_API_KEY: str | None = None
+    GEMINI_MODEL: str = "gemini-2.5-flash"
     DEEPSEEK_API_KEY: str | None = None
+
+    @field_validator("GEMINI_API_KEY", mode="before")
+    @classmethod
+    def strip_gemini_key(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
 
 
 

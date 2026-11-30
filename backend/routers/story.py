@@ -1,23 +1,32 @@
+import logging
 import uuid
-from datetime import datetime
-from typing import Optional
+from datetime import datetime, timedelta, timezone
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Cookie, Response, BackgroundTasks
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
-from core.story_generator import StoryGenerator
+from core.story_generator import StoryGenerationError, StoryGenerator
 from db.database import SessionLocal, get_db
 from models.job import StoryJob
-from models.story import Story, StoryNode
+from models.story import Story, StoryHistory, StoryNode
 from schemas.job import StoryJobResponse
 from schemas.story import (
-    CompleteStoryResponse, CompleteStoryNodeResponse, CreateStoryRequest
+    CompleteStoryNodeResponse,
+    CompleteStoryResponse,
+    CreateStoryRequest,
+    StoryChoiceRequest,
+    StoryHistoryItemResponse,
+    StorySummaryResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/stories",
-    tags=["stories"]
+    tags=["stories"],
 )
+
 
 def get_session_id(session_id: Optional[str] = Cookie(None)):
     if not session_id:
@@ -27,60 +36,135 @@ def get_session_id(session_id: Optional[str] = Cookie(None)):
 
 @router.post("/create", response_model=StoryJobResponse)
 def create_story(
-        request: CreateStoryRequest,
-        background_tasks: BackgroundTasks,
-        response: Response,
-        session_id: str = Depends(get_session_id),
-        db: Session = Depends(get_db)
+    request: CreateStoryRequest,
+    background_tasks: BackgroundTasks,
+    response: Response,
+    session_id: str = Depends(get_session_id),
+    db: Session = Depends(get_db),
 ):
-    response.set_cookie(key="session_id", value=session_id, httponly=True)
+    response.set_cookie(
+        key="session_id",
+        value=session_id,
+        httponly=True,
+        samesite="lax",
+    )
+
+    config_payload = {
+        "title": request.title.strip() if request.title else None,
+        "genre": (request.genre or "Fantasy").strip(),
+        "theme": request.theme.strip(),
+        "character_name": request.character_name.strip() if request.character_name else None,
+        "character_personality": request.character_personality.strip() if request.character_personality else None,
+        "environment": request.environment.strip() if request.environment else None,
+        "difficulty": (request.difficulty or "Medium").strip(),
+        "custom_instructions": request.custom_instructions.strip() if request.custom_instructions else None,
+    }
+
+    # Prevent duplicate job creation on accidental double-submit or immediate retry
+    recent_cutoff = datetime.now(timezone.utc) - timedelta(seconds=15)
+    existing_job = (
+        db.query(StoryJob)
+        .filter(
+            StoryJob.session_id == session_id,
+            StoryJob.theme == config_payload["theme"],
+            StoryJob.status.in_(["pending", "processing"]),
+            StoryJob.created_at >= recent_cutoff,
+        )
+        .order_by(StoryJob.created_at.desc())
+        .first()
+    )
+    if existing_job:
+        return existing_job
 
     job_id = str(uuid.uuid4())
-
     job = StoryJob(
         job_id=job_id,
         session_id=session_id,
-        theme=request.theme,
-        status="pending"
+        theme=config_payload["theme"],
+        config=config_payload,
+        status="pending",
+        progress_message="Queued for AI story generation...",
     )
     db.add(job)
     db.commit()
+    db.refresh(job)
 
     background_tasks.add_task(
         generate_story_task,
         job_id=job_id,
-        theme=request.theme,
-        session_id=session_id
+        theme=config_payload["theme"],
+        session_id=session_id,
+        config=config_payload,
     )
 
     return job
 
-def generate_story_task(job_id: str, theme: str, session_id: str):
+
+def generate_story_task(
+    job_id: str,
+    theme: str,
+    session_id: str,
+    config: Optional[dict] = None,
+):
     db = SessionLocal()
 
     try:
         job = db.query(StoryJob).filter(StoryJob.job_id == job_id).first()
-
         if not job:
             return
 
         try:
             job.status = "processing"
+            job.progress_message = "Crafting your branching adventure with Gemini AI..."
             db.commit()
 
-            story = StoryGenerator.generate_story(db, session_id, theme)
+            story = StoryGenerator.generate_story(
+                db=db,
+                session_id=session_id,
+                theme=theme,
+                config=config,
+            )
 
-            job.story_id = story.id  # todo: update story id
+            job.story_id = story.id
             job.status = "completed"
-            job.completed_at = datetime.now()
+            job.progress_message = "Story ready!"
+            job.completed_at = datetime.now(timezone.utc)
             db.commit()
-        except Exception as e:
+        except StoryGenerationError as exc:
             job.status = "failed"
-            job.completed_at = datetime.now()
-            job.error = str(e)
+            job.completed_at = datetime.now(timezone.utc)
+            job.error = str(exc)
+            job.progress_message = "Generation failed."
+            db.commit()
+        except Exception as exc:
+            logger.exception("Unexpected error in generate_story_task for job %s", job_id)
+            job.status = "failed"
+            job.completed_at = datetime.now(timezone.utc)
+            job.error = "An unexpected error occurred while generating your story. Please try again."
+            job.progress_message = "Generation failed."
             db.commit()
     finally:
         db.close()
+
+
+@router.get("", response_model=List[StorySummaryResponse])
+def list_stories(
+    include_all: bool = Query(default=False),
+    session_id: Optional[str] = Cookie(None),
+    db: Session = Depends(get_db),
+):
+    query = db.query(Story)
+    if session_id and not include_all:
+        session_stories = (
+            query.filter(Story.session_id == session_id)
+            .order_by(Story.created_at.desc())
+            .limit(30)
+            .all()
+        )
+        if session_stories:
+            return session_stories
+
+    return query.order_by(Story.created_at.desc()).limit(30).all()
 
 
 @router.get("/{story_id}/complete", response_model=CompleteStoryResponse)
@@ -89,8 +173,146 @@ def get_complete_story(story_id: int, db: Session = Depends(get_db)):
     if not story:
         raise HTTPException(status_code=404, detail="Story not found")
 
-    complete_story = build_complete_story_tree(db, story)
-    return complete_story
+    return build_complete_story_tree(db, story)
+
+
+@router.post("/{story_id}/choose", response_model=CompleteStoryResponse)
+def choose_story_option(
+    story_id: int,
+    choice: StoryChoiceRequest,
+    db: Session = Depends(get_db),
+):
+    story = db.query(Story).filter(Story.id == story_id).first()
+    if not story:
+        raise HTTPException(status_code=404, detail="Story not found")
+
+    current_node = (
+        db.query(StoryNode)
+        .filter(StoryNode.id == choice.node_id, StoryNode.story_id == story_id)
+        .first()
+    )
+    if not current_node:
+        raise HTTPException(status_code=404, detail="Story scene not found")
+
+    options = list(current_node.options or [])
+    selected_option = None
+    selected_index = None
+
+    if choice.option_index is not None and 0 <= choice.option_index < len(options):
+        selected_index = choice.option_index
+        selected_option = options[selected_index]
+    elif choice.target_node_id is not None:
+        for idx, opt in enumerate(options):
+            if opt.get("node_id") == choice.target_node_id:
+                selected_index = idx
+                selected_option = opt
+                break
+    elif choice.option_text is not None:
+        for idx, opt in enumerate(options):
+            if opt.get("text") == choice.option_text:
+                selected_index = idx
+                selected_option = opt
+                break
+
+    if selected_option is None:
+        raise HTTPException(status_code=400, detail="Invalid choice selected for this scene")
+
+    target_node_id = selected_option.get("node_id")
+    chosen_text = selected_option.get("text") or choice.option_text or "Continued adventure"
+
+    history_items = (
+        db.query(StoryHistory)
+        .filter(StoryHistory.story_id == story_id)
+        .order_by(StoryHistory.step_number.asc())
+        .all()
+    )
+
+    if target_node_id is None:
+        try:
+            new_node = StoryGenerator.continue_story(
+                db=db,
+                story=story,
+                current_node=current_node,
+                chosen_option_text=chosen_text,
+                history_items=history_items,
+            )
+        except StoryGenerationError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+        target_node_id = new_node.id
+        options[selected_index] = {**selected_option, "node_id": target_node_id}
+        current_node.options = options
+    else:
+        new_node = (
+            db.query(StoryNode)
+            .filter(StoryNode.id == target_node_id, StoryNode.story_id == story_id)
+            .first()
+        )
+        if not new_node:
+            raise HTTPException(status_code=404, detail="Target scene not found")
+
+    next_step = (history_items[-1].step_number + 1) if history_items else 1
+    db.add(
+        StoryHistory(
+            story_id=story_id,
+            node_id=new_node.id,
+            choice_text=chosen_text,
+            step_number=next_step,
+        )
+    )
+
+    story.current_node_id = new_node.id
+    story.is_completed = bool(new_node.is_ending)
+    story.status = "completed" if new_node.is_ending else "in_progress"
+
+    db.commit()
+    db.refresh(story)
+
+    return build_complete_story_tree(db, story)
+
+
+@router.post("/{story_id}/restart", response_model=CompleteStoryResponse)
+def restart_story(story_id: int, db: Session = Depends(get_db)):
+    story = db.query(Story).filter(Story.id == story_id).first()
+    if not story:
+        raise HTTPException(status_code=404, detail="Story not found")
+
+    root_node = (
+        db.query(StoryNode)
+        .filter(StoryNode.story_id == story_id, StoryNode.is_root == True)  # noqa: E712
+        .first()
+    )
+    if not root_node:
+        raise HTTPException(status_code=500, detail="Story root node not found")
+
+    db.query(StoryHistory).filter(StoryHistory.story_id == story_id).delete()
+    db.add(
+        StoryHistory(
+            story_id=story_id,
+            node_id=root_node.id,
+            choice_text="Adventure restarted",
+            step_number=1,
+        )
+    )
+
+    story.current_node_id = root_node.id
+    story.is_completed = False
+    story.status = "in_progress"
+    db.commit()
+    db.refresh(story)
+
+    return build_complete_story_tree(db, story)
+
+
+@router.delete("/{story_id}")
+def delete_story(story_id: int, db: Session = Depends(get_db)):
+    story = db.query(Story).filter(Story.id == story_id).first()
+    if not story:
+        raise HTTPException(status_code=404, detail="Story not found")
+
+    db.delete(story)
+    db.commit()
+    return {"deleted": True, "story_id": story_id}
 
 
 def build_complete_story_tree(db: Session, story: Story) -> CompleteStoryResponse:
@@ -103,7 +325,7 @@ def build_complete_story_tree(db: Session, story: Story) -> CompleteStoryRespons
             content=node.content,
             is_ending=node.is_ending,
             is_winning_ending=node.is_winning_ending,
-            options=node.options
+            options=node.options or [],
         )
         node_dict[node.id] = node_response
 
@@ -111,11 +333,30 @@ def build_complete_story_tree(db: Session, story: Story) -> CompleteStoryRespons
     if not root_node:
         raise HTTPException(status_code=500, detail="Story root node not found")
 
+    history_rows = (
+        db.query(StoryHistory)
+        .filter(StoryHistory.story_id == story.id)
+        .order_by(StoryHistory.step_number.asc())
+        .all()
+    )
+    history = [StoryHistoryItemResponse.model_validate(row) for row in history_rows]
+
     return CompleteStoryResponse(
         id=story.id,
-        title= story.title,
+        title=story.title,
         session_id=story.session_id,
+        genre=story.genre,
+        theme=story.theme,
+        character_name=story.character_name,
+        character_personality=story.character_personality,
+        environment=story.environment,
+        difficulty=story.difficulty,
+        custom_instructions=story.custom_instructions,
+        status=story.status or ("completed" if story.is_completed else "in_progress"),
+        current_node_id=story.current_node_id or root_node.id,
+        is_completed=bool(story.is_completed),
         created_at=story.created_at,
         root_node=node_dict[root_node.id],
-        all_nodes=node_dict
+        all_nodes=node_dict,
+        history=history,
     )

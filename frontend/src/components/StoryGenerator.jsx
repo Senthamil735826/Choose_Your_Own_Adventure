@@ -1,102 +1,115 @@
-import {useState, useEffect} from "react"
-import {useNavigate} from "react-router-dom";
-import axios from "axios";
+import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import ThemeInput from "./ThemeInput.jsx";
 import LoadingStatus from "./LoadingStatus.jsx";
-import {API_BASE_URL} from "../util.js";
-
+import { getErrorMessage, storyApi } from "../util.js";
 
 function StoryGenerator() {
-    const navigate = useNavigate()
-    const [theme, setTheme] = useState("")
-    const [jobId, setJobId] = useState(null)
-    const [jobStatus, setJobStatus] = useState(null)
-    const [error, setError] = useState(null)
-    const [loading, setLoading] = useState(false)
+  const navigate = useNavigate();
+  const [theme, setTheme] = useState("");
+  const [jobId, setJobId] = useState(null);
+  const [jobStatus, setJobStatus] = useState(null);
+  const [progressMessage, setProgressMessage] = useState("");
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-    useEffect(() => {
-        let pollInterval;
+  const pollJobStatus = useCallback(
+    async (id) => {
+      try {
+        const response = await storyApi.getJobStatus(id);
+        const {
+          status,
+          story_id,
+          error: jobError,
+          progress_message,
+        } = response.data;
 
-        if (jobId && jobStatus === "processing") {
-            pollInterval = setInterval(() => {
-                pollJobStatus(jobId)
-            }, 5000)
+        setJobStatus(status);
+        if (progress_message) {
+          setProgressMessage(progress_message);
         }
 
-        return () => {
-            if (pollInterval) {
-                clearInterval(pollInterval)
-            }
+        if (status === "completed" && story_id) {
+          setLoading(false);
+          navigate(`/story/${story_id}`);
+        } else if (status === "failed" || jobError) {
+          setError(jobError || "Failed to generate story.");
+          setLoading(false);
         }
-    }, [jobId, jobStatus])
-
-    const generateStory = async (theme) => {
-        setLoading(true)
-        setError(null)
-        setTheme(theme)
-
-        try {
-            const response = await axios.post(`${API_BASE_URL}/stories/create`, {theme})
-            const {job_id, status} = response.data
-            setJobId(job_id)
-            setJobStatus(status)
-
-            pollJobStatus(job_id)
-        } catch (e) {
-            setLoading(false)
-            setError(`Failed to generate story: ${e.message}`)
+      } catch (e) {
+        if (e.response?.status !== 404) {
+          setError(getErrorMessage(e, "Failed to check story generation status."));
+          setLoading(false);
         }
+      }
+    },
+    [navigate]
+  );
+
+  useEffect(() => {
+    if (!jobId) return;
+    if (jobStatus !== "pending" && jobStatus !== "processing") return;
+
+    const pollInterval = setInterval(() => {
+      pollJobStatus(jobId);
+    }, 2500);
+
+    return () => clearInterval(pollInterval);
+  }, [jobId, jobStatus, pollJobStatus]);
+
+  const generateStory = async (configOrTheme) => {
+    const payload =
+      typeof configOrTheme === "string"
+        ? { theme: configOrTheme }
+        : configOrTheme;
+
+    setLoading(true);
+    setError(null);
+    setTheme(payload.theme);
+    setProgressMessage("Submitting your story configuration...");
+
+    try {
+      const response = await storyApi.createStory(payload);
+      const { job_id, status, progress_message } = response.data;
+      setJobId(job_id);
+      setJobStatus(status);
+      if (progress_message) {
+        setProgressMessage(progress_message);
+      }
+
+      pollJobStatus(job_id);
+    } catch (e) {
+      setLoading(false);
+      setError(getErrorMessage(e, "Failed to start story generation."));
     }
+  };
 
-    const pollJobStatus = async (id) => {
-        try {
-            const response = await axios.get(`${API_BASE_URL}/jobs/${id}`)
-            const {status, story_id, error: jobError} = response.data
-            setJobStatus(status)
+  const reset = () => {
+    setJobId(null);
+    setJobStatus(null);
+    setProgressMessage("");
+    setError(null);
+    setTheme("");
+    setLoading(false);
+  };
 
-            if (status === "completed" && story_id) {
-                fetchStory(story_id)
-            } else if (status === "failed" || jobError) {
-                setError(jobError || "Failed to generate story")
-                setLoading(false)
-            }
-        } catch (e) {
-            if (e.response?.status !== 404) {
-                setError(`Failed to check story status: ${e.message}`)
-                setLoading(false)
-            }
-        }
-    }
+  return (
+    <div className="story-generator">
+      {error && (
+        <div className="error-message" role="alert">
+          <h3>Generation Failed</h3>
+          <p>{error}</p>
+          <button onClick={reset}>Try Again</button>
+        </div>
+      )}
 
-    const fetchStory = async (id) => {
-        try {
-            setLoading(false)
-            setJobStatus("completed")
-            navigate(`/story/${id}`)
-        } catch (e) {
-            setError(`Failed to load story: ${e.message}`)
-            setLoading(false)
-        }
-    }
+      {!jobId && !error && !loading && (
+        <ThemeInput onSubmit={generateStory} disabled={loading} />
+      )}
 
-    const reset = () => {
-        setJobId(null)
-        setJobStatus(null)
-        setError(null)
-        setTheme("")
-        setLoading(false)
-    }
-
-    return <div className="story-generator">
-        {error && <div className="error-message">
-            <p>{error}</p>
-            <button onClick={reset}>Try Again</button>
-        </div>}
-
-        {!jobId && !error && !loading && <ThemeInput onSubmit={generateStory}/>}
-
-        {loading && <LoadingStatus theme={theme} />}
+      {loading && <LoadingStatus theme={theme} message={progressMessage} />}
     </div>
+  );
 }
 
-export default StoryGenerator
+export default StoryGenerator;

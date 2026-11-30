@@ -1,48 +1,54 @@
 STORY_PROMPT = """
-                You are a creative story writer that creates engaging choose-your-own-adventure stories.
-                Generate a complete branching story with multiple paths and endings in the JSON format I'll specify.
+You are a master interactive fiction author creating a personalized choose-your-own-adventure game.
+Generate a complete, immersive branching story with multiple paths and distinct endings in the exact JSON format specified below.
 
-                The story should have:
-                1. A compelling title
-                2. A starting situation (root node) with 2-3 options
-                3. Each option should lead to another node with its own options
-                4. Some paths should lead to endings (both winning and losing)
-                5. At least one path should lead to a winning ending
+Story Configuration:
+- Requested Title: {title}
+- Genre: {genre}
+- Core Theme: {theme}
+- Main Character: {character_name}
+- Character Personality: {character_personality}
+- Setting / Environment: {environment}
+- Complexity / Difficulty: {difficulty}
+- Additional Instructions: {custom_instructions}
 
-                Story structure requirements:
-                - Each node should have 2-3 options except for ending nodes
-                - The story should be 3-4 levels deep (including root node)
-                - Add variety in the path lengths (some end earlier, some later)
-                - Make sure there's at least one winning path
+Quality & Continuity Rules:
+1. Maintain consistent character identity, personality, environment, and timeline across every branch.
+2. Make the opening scene vivid and engaging, immediately immersing the player in the setting and stakes.
+3. Provide 2-3 meaningful, distinct choices at every non-ending node, where each choice leads to genuinely different consequences.
+4. Avoid repetitive scenes or sudden unexplained contradictions.
+5. Include both winning/triumphant endings and losing/dramatic endings, with at least one clear winning path.
+6. The story tree should be 3-4 levels deep (including the root node), with varied path lengths.
+7. Maintain the requested genre and tone throughout.
 
-                Output your story in this exact JSON structure:
-                {format_instructions}
+Output your story in this exact JSON structure:
+{format_instructions}
 
-                Don't simplify or omit any part of the story structure. 
-                Don't add any text outside of the JSON structure.
-                """
+Do not simplify or omit any part of the story structure.
+Do not add any markdown or text outside of the JSON structure.
+"""
 
-json_structure = """
-        {
-            "title": "Story Title",
-            "rootNode": {
-                "content": "The starting situation of the story",
-                "isEnding": false,
-                "isWinningEnding": false,
-                "options": [
-                    {
-                        "text": "Option 1 text",
-                        "nextNode": {
-                            "content": "What happens for option 1",
-                            "isEnding": false,
-                            "isWinningEnding": false,
-                            "options": [
-                                // More nested options
-                            ]
-                        }
-                    },
-                    // More options for root node
-                ]
-            }
-        }
-        """
+CONTINUE_PROMPT = """
+You are continuing an interactive choose-your-own-adventure story seamlessly based on the player's latest decision.
+
+Story Context:
+- Title: {title}
+- Genre: {genre}
+- Theme: {theme}
+- Main Character: {character_name} ({character_personality})
+- Setting: {environment}
+- Recent Story History:
+{history_summary}
+
+Current Scene:
+{current_scene}
+
+Player's Chosen Action:
+{chosen_option}
+
+Generate the next scene as a single JSON node matching this structure:
+{format_instructions}
+
+Ensure full continuity with previous events, character traits, and the player's decision. Provide 2-3 meaningful options unless this is a logical ending.
+Do not add any text outside the JSON structure.
+"""
