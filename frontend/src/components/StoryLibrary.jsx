@@ -6,7 +6,8 @@ import { useSettings } from "../context/SettingsContext.jsx";
 import { EASE_OUT_EXPO } from "../utils/motion.js";
 import { PageTransition } from "./MotionPrimitives.jsx";
 import LoadingStatus from "./LoadingStatus.jsx";
-import { getErrorMessage, storyApi } from "../util.js";
+import ErrorRecovery from "./ErrorRecovery.jsx";
+import { classifyApiError, getErrorMessage, storyApi } from "../util.js";
 import { playUiSound } from "../utils/sound.js";
 
 function StoryLibrary() {
@@ -16,7 +17,7 @@ function StoryLibrary() {
 
   const [stories, setStories] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [errorInfo, setErrorInfo] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -28,12 +29,12 @@ function StoryLibrary() {
       .then((response) => {
         if (active) {
           setStories(response.data || []);
-          setError(null);
+          setErrorInfo(null);
         }
       })
       .catch((err) => {
         if (active) {
-          setError(getErrorMessage(err, "Failed to load saved stories."));
+          setErrorInfo(classifyApiError(err, "Failed to load saved stories."));
         }
       })
       .finally(() => {
@@ -49,7 +50,7 @@ function StoryLibrary() {
 
   const handleRetry = () => {
     setLoading(true);
-    setError(null);
+    setErrorInfo(null);
     setReloadKey((k) => k + 1);
   };
 
@@ -60,7 +61,11 @@ function StoryLibrary() {
       await storyApi.deleteStory(storyId);
       setStories((prev) => prev.filter((item) => item.id !== storyId));
     } catch (err) {
-      setError(getErrorMessage(err, "Failed to delete story."));
+      setErrorInfo({
+        code: "DELETE_ERROR",
+        label: "Delete Failed",
+        message: getErrorMessage(err, "Failed to delete story."),
+      });
     } finally {
       setDeletingId(null);
     }
@@ -90,16 +95,17 @@ function StoryLibrary() {
         </button>
       </div>
 
-      {error && (
-        <div className="error-message" role="alert">
-          <p>{error}</p>
-          <button type="button" className="secondary-btn" onClick={handleRetry}>
-            Retry
-          </button>
-        </div>
+      {errorInfo && (
+        <ErrorRecovery
+          errorInfo={errorInfo}
+          onRetry={handleRetry}
+          onReturnToAdventure={() => navigate("/create")}
+          retryLabel="Retry Connection"
+          returnLabel="Create Story"
+        />
       )}
 
-      {!error && stories.length === 0 ? (
+      {!errorInfo && stories.length === 0 ? (
         <div className="empty-state">
           <div className="empty-icon">
             <BookOpen size={22} strokeWidth={1.5} />

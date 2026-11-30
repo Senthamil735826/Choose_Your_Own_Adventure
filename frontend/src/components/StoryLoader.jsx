@@ -2,14 +2,17 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import LoadingStatus from "./LoadingStatus.jsx";
 import StoryGame from "./StoryGame.jsx";
-import { getErrorMessage, storyApi } from "../util.js";
+import ErrorRecovery from "./ErrorRecovery.jsx";
+import { classifyApiError, storyApi } from "../util.js";
 
 function StoryLoader() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [story, setStory] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [retrying, setRetrying] = useState(false);
+  const [errorInfo, setErrorInfo] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -19,28 +22,32 @@ function StoryLoader() {
       .then((response) => {
         if (active) {
           setStory(response.data);
-          setError(null);
+          setErrorInfo(null);
         }
       })
       .catch((err) => {
         if (active) {
-          if (err.response?.status === 404) {
-            setError("Story was not found.");
-          } else {
-            setError(getErrorMessage(err, "Failed to load story."));
-          }
+          setErrorInfo(classifyApiError(err, "Failed to load this story."));
         }
       })
       .finally(() => {
         if (active) {
           setLoading(false);
+          setRetrying(false);
         }
       });
 
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, reloadKey]);
+
+  const handleRetry = () => {
+    setRetrying(true);
+    setLoading(true);
+    setErrorInfo(null);
+    setReloadKey((k) => k + 1);
+  };
 
   const createNewStory = () => {
     navigate("/create");
@@ -50,19 +57,27 @@ function StoryLoader() {
     return <LoadingStatus theme="" message="Loading your adventure..." />;
   }
 
-  if (error) {
+  if (errorInfo) {
     return (
       <div className="story-loader">
-        <div className="error-message" role="alert">
-          <h2>Story Not Found</h2>
-          <p>{error}</p>
-          <div className="error-actions">
-            <button onClick={createNewStory}>Create New Story</button>
-            <button className="secondary-cta-btn" onClick={() => navigate("/stories")}>
-              Browse Library
-            </button>
-          </div>
-        </div>
+        <ErrorRecovery
+          errorInfo={errorInfo}
+          onRetry={handleRetry}
+          onReturnToAdventure={() => navigate("/stories")}
+          retryLabel="Retry Loading"
+          returnLabel="My Stories"
+          retrying={retrying}
+          heading={
+            errorInfo.code === "404"
+              ? "This Story Could Not Be Found"
+              : "The Story Has Lost Its Connection"
+          }
+          description={
+            errorInfo.code === "404"
+              ? "The chronicle you requested may have been deleted or moved. Return to your library or start a new adventure."
+              : "Your adventure is still waiting. We couldn't connect to the story server. Let's restore the connection and continue your journey."
+          }
+        />
       </div>
     );
   }

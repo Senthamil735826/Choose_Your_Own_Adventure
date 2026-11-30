@@ -56,23 +56,104 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+export function classifyApiError(
+  error,
+  fallback = "Something went wrong while contacting the story server."
+) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return {
+      code: "OFFLINE",
+      label: "Offline",
+      message:
+        "Your device appears to be offline. Check your internet connection and retry.",
+    };
+  }
+
+  const status = error?.response?.status;
+  const detail = error?.response?.data?.detail;
+
+  if (status === 404) {
+    return {
+      code: "404",
+      label: "Not Found",
+      message:
+        detail ||
+        "The requested story or generation job could not be found on the server.",
+    };
+  }
+
+  if (status === 405) {
+    return {
+      code: "405",
+      label: "Method Not Allowed",
+      message: `The endpoint at ${API_BASE_URL} rejected the request method (HTTP 405). Verify VITE_API_URL points to your FastAPI backend.`,
+    };
+  }
+
+  if (status >= 500) {
+    return {
+      code: String(status),
+      label: "Server Error",
+      message:
+        detail ||
+        "The story generation server encountered an internal error. Please try again in a moment.",
+    };
+  }
+
+  if (error?.code === "ECONNABORTED") {
+    return {
+      code: "TIMEOUT",
+      label: "Request Timeout",
+      message:
+        "The server took too long to respond. It may be waking up or under heavy load.",
+    };
+  }
+
+  if (error?.code === "ERR_NETWORK" || (!error?.response && error?.request)) {
+    return {
+      code: "NETWORK",
+      label: "Backend Unavailable",
+      message:
+        "We couldn't reach the FastAPI story server. Ensure the backend service is running and CORS/VITE_API_URL are configured.",
+    };
+  }
+
+  if (detail) {
+    return {
+      code: status ? String(status) : "ERROR",
+      label: "Generation Error",
+      message: detail,
+    };
+  }
+
+  if (typeof error === "string" && error.trim()) {
+    return {
+      code: "JOB_FAILED",
+      label: "Generation Failed",
+      message: error,
+    };
+  }
+
+  if (error?.message) {
+    return {
+      code: "ERROR",
+      label: "Connection Error",
+      message: error.message,
+    };
+  }
+
+  return {
+    code: "UNKNOWN",
+    label: "Error",
+    message: fallback,
+  };
+}
+
 export function getErrorMessage(
   error,
   fallback = "Something went wrong. Please try again."
 ) {
-  if (error?.response?.status === 405) {
-    return `HTTP 405 (Method Not Allowed) from ${API_BASE_URL}. Verify that VITE_API_URL points to your FastAPI backend rather than the static frontend.`;
-  }
-  if (error?.response?.data?.detail) {
-    return error.response.data.detail;
-  }
-  if (error?.code === "ECONNABORTED") {
-    return "The request timed out. Please try again.";
-  }
-  if (error?.message) {
-    return error.message;
-  }
-  return fallback;
+  return classifyApiError(error, fallback).message;
 }
 
 export const storyApi = {
@@ -89,11 +170,16 @@ export const storyApi = {
     apiClient.post(`/stories/${storyId}/nodes/${nodeId}/panels/${panelIndex}/image`, {
       style_mode: styleMode,
     }),
+  checkHealth: () => apiClient.get("/stories", { timeout: 6000 }),
 };
 
 export function resolveBackendAssetUrl(path) {
   if (!path) return null;
-  if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:")) {
+  if (
+    path.startsWith("http://") ||
+    path.startsWith("https://") ||
+    path.startsWith("data:")
+  ) {
     return path;
   }
   if (API_BASE_URL.startsWith("http://") || API_BASE_URL.startsWith("https://")) {

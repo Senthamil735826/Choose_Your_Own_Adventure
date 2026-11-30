@@ -1,17 +1,21 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import ThemeInput from "./ThemeInput.jsx";
 import LoadingStatus from "./LoadingStatus.jsx";
-import { getErrorMessage, storyApi } from "../util.js";
+import ErrorRecovery from "./ErrorRecovery.jsx";
+import { classifyApiError, storyApi } from "../util.js";
 
 function StoryGenerator() {
   const navigate = useNavigate();
+  const [lastConfig, setLastConfig] = useState(null);
   const [theme, setTheme] = useState("");
   const [jobId, setJobId] = useState(null);
   const [jobStatus, setJobStatus] = useState(null);
   const [progressMessage, setProgressMessage] = useState("");
-  const [error, setError] = useState(null);
+  const [errorInfo, setErrorInfo] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const inFlightRef = useRef(false);
 
   const pollJobStatus = useCallback(
     async (id) => {
@@ -31,15 +35,27 @@ function StoryGenerator() {
 
         if (status === "completed" && story_id) {
           setLoading(false);
+          setRetrying(false);
+          inFlightRef.current = false;
           navigate(`/story/${story_id}`);
         } else if (status === "failed" || jobError) {
-          setError(jobError || "Failed to generate story.");
+          setErrorInfo({
+            code: "JOB_FAILED",
+            label: "Generation Failed",
+            message: jobError || "The story generation job failed.",
+          });
           setLoading(false);
+          setRetrying(false);
+          inFlightRef.current = false;
         }
       } catch (e) {
         if (e.response?.status !== 404) {
-          setError(getErrorMessage(e, "Failed to check story generation status."));
+          setErrorInfo(
+            classifyApiError(e, "Failed to check story generation status.")
+          );
           setLoading(false);
+          setRetrying(false);
+          inFlightRef.current = false;
         }
       }
     },
@@ -47,7 +63,7 @@ function StoryGenerator() {
   );
 
   useEffect(() => {
-    if (!jobId) return;
+    if (!jobId || errorInfo) return;
     if (jobStatus !== "pending" && jobStatus !== "processing") return;
 
     const pollInterval = setInterval(() => {
@@ -55,16 +71,22 @@ function StoryGenerator() {
     }, 2500);
 
     return () => clearInterval(pollInterval);
-  }, [jobId, jobStatus, pollJobStatus]);
+  }, [jobId, jobStatus, errorInfo, pollJobStatus]);
 
   const generateStory = async (configOrTheme) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+
     const payload =
       typeof configOrTheme === "string"
         ? { theme: configOrTheme }
         : configOrTheme;
 
+    setLastConfig(payload);
     setLoading(true);
-    setError(null);
+    setErrorInfo(null);
+    setJobId(null);
+    setJobStatus(null);
     setTheme(payload.theme);
     setProgressMessage("Submitting your story configuration...");
 
@@ -76,38 +98,70 @@ function StoryGenerator() {
       if (progress_message) {
         setProgressMessage(progress_message);
       }
+      setRetrying(false);
 
       pollJobStatus(job_id);
     } catch (e) {
+      inFlightRef.current = false;
       setLoading(false);
-      setError(getErrorMessage(e, "Failed to start story generation."));
+      setRetrying(false);
+      setErrorInfo(classifyApiError(e, "Failed to start story generation."));
     }
   };
 
-  const reset = () => {
+  const handleRetry = async () => {
+    if (retrying || inFlightRef.current) return;
+    setRetrying(true);
+
+    if (jobId && jobStatus && jobStatus !== "failed") {
+      setErrorInfo(null);
+      setLoading(true);
+      setProgressMessage("Reconnecting to your story generation job...");
+      await pollJobStatus(jobId);
+      setRetrying(false);
+      return;
+    }
+
+    if (lastConfig) {
+      await generateStory(lastConfig);
+    } else {
+      setRetrying(false);
+      setErrorInfo(null);
+    }
+  };
+
+  const returnToAdventure = () => {
+    inFlightRef.current = false;
     setJobId(null);
     setJobStatus(null);
     setProgressMessage("");
-    setError(null);
-    setTheme("");
+    setErrorInfo(null);
     setLoading(false);
+    setRetrying(false);
   };
 
   return (
     <div className="story-generator">
-      {error && (
-        <div className="error-message" role="alert">
-          <h3>Generation Failed</h3>
-          <p>{error}</p>
-          <button onClick={reset}>Try Again</button>
-        </div>
+      {errorInfo && (
+        <ErrorRecovery
+          errorInfo={errorInfo}
+          onRetry={handleRetry}
+          onReturnToAdventure={returnToAdventure}
+          retrying={retrying}
+        />
       )}
 
-      {!jobId && !error && !loading && (
-        <ThemeInput onSubmit={generateStory} disabled={loading} />
+      {!jobId && !errorInfo && !loading && (
+        <ThemeInput
+          onSubmit={generateStory}
+          disabled={loading}
+          initialValues={lastConfig}
+        />
       )}
 
-      {loading && <LoadingStatus theme={theme} message={progressMessage} />}
+      {loading && !errorInfo && (
+        <LoadingStatus theme={theme} message={progressMessage} />
+      )}
     </div>
   );
 }

@@ -29,22 +29,33 @@ const QUICK_THEMES = [
   "A rogue airship heist",
 ];
 
-function ThemeInput({ onSubmit, disabled = false }) {
+function ThemeInput({ onSubmit, disabled = false, initialValues = null }) {
   const [searchParams] = useSearchParams();
   const initialGenre = searchParams.get("genre");
   const { settings } = useSettings();
   const animate = settings.animationsEnabled;
 
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialValues?.title || "");
   const [genre, setGenre] = useState(
-    initialGenre && GENRES.includes(initialGenre) ? initialGenre : "Fantasy"
+    initialValues?.genre ||
+      (initialGenre && GENRES.includes(initialGenre) ? initialGenre : "Fantasy")
   );
-  const [theme, setTheme] = useState("");
-  const [characterName, setCharacterName] = useState("");
-  const [characterPersonality, setCharacterPersonality] = useState("");
-  const [environment, setEnvironment] = useState("");
-  const [difficulty, setDifficulty] = useState("Medium");
-  const [customInstructions, setCustomInstructions] = useState("");
+  const [theme, setTheme] = useState(initialValues?.theme || "");
+  const [characterName, setCharacterName] = useState(
+    initialValues?.character_name || ""
+  );
+  const [characterPersonality, setCharacterPersonality] = useState(
+    initialValues?.character_personality || ""
+  );
+  const [environment, setEnvironment] = useState(
+    initialValues?.environment || ""
+  );
+  const [difficulty, setDifficulty] = useState(
+    initialValues?.difficulty || "Medium"
+  );
+  const [customInstructions, setCustomInstructions] = useState(
+    initialValues?.custom_instructions || ""
+  );
   const [error, setError] = useState("");
 
   const handleSubmit = (e) => {
